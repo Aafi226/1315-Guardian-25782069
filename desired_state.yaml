@@ -1,0 +1,35 @@
+---
+variant: "A"
+student_id: "25782069"
+npm_suffix: "069"
+
+global:
+  domain_name: "guardian.local"
+  ntp_server: "192.168.2.1"
+  syslog_server: "192.168.2.1"
+  syslog_trap: "informational"
+  banner_motd: "AUTHORIZED ACCESS ONLY - NETWORK GUARDIAN 25782069"
+  services_disabled:
+    - "ip http server"
+    - "ip http secure-server"
+    - "cdp run"
+  min_password_length: 10
+
+router_specific:
+  loopback_id: "Loopback69"
+  loopback_ip: "10.69.69.1"
+  loopback_mask: "255.255.255.255"
+  loopback_desc: "GUARDIAN_ID_25782069"
+
+switch_specific:
+  vtp_mode: "transparent"
+  critical_vlans:
+    - id: 10
+      name: "MGMT_NET"
+    - id: 20
+      name: "USERS"
+    - id: 30
+      name: "SERVERS"
+    - id: 569
+      name: "GUARDIAN_069"
+
