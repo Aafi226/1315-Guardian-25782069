@@ -1,86 +1,74 @@
 ---
-- name: Deploy Golden State Configuration - Network Guardian 069
-  hosts: all
+- name: Enforce Golden State on Routers
+  hosts: routers
   gather_facts: false
   vars_files:
     - desired_state.yaml
 
   tasks:
-    - name: Configure Hostname with NPM Suffix
+    - name: Set Hostname
       cisco.ios.ios_config:
         lines:
-          - "hostname {{ inventory_hostname }}-{{ npm_suffix }}"
-        save_when: modified
+          - "hostname {{ inventory_hostname }}-{{ npm_xyz }}"
+      notify: Save Running Config
 
-    - name: Configure System Domain Name
-      cisco.ios.ios_system:
-        domain_name: "{{ global.domain_name }}"
-
-    - name: Configure NTP and Syslog Server
+    - name: Configure Syslog Server
       cisco.ios.ios_config:
         lines:
-          - "ntp server {{ global.ntp_server }}"
-          - "logging host {{ global.syslog_server }}"
-        save_when: modified
+          - "logging host {{ syslog_server }}"
+      notify: Save Running Config
 
-    - name: Enforce Default Services Disabled and Syslog Trap
-      cisco.ios.ios_config:
-        lines:
-          - "logging trap {{ global.syslog_trap }}"
-          - "no ip http server"
-          - "no ip http secure-server"
-          - "no cdp run"
-      changed_when: false
-
-    - name: Configure Router Password Min-Length
-      when: inventory_hostname in groups['routers']
-      cisco.ios.ios_config:
-        lines:
-          - "security passwords min-length {{ global.min_password_length }}"
-        save_when: modified
-
-    - name: Configure Login Banner MOTD
-      cisco.ios.ios_banner:
-        banner: motd
-        text: "{{ global.banner_motd }}"
-        state: present
-
-    - name: Configure Router Loopback69 Interface Description
-      when: inventory_hostname in groups['routers']
+    - name: Configure Loopback Interface State and Description
       cisco.ios.ios_interfaces:
         config:
-          - name: "{{ router_specific.loopback_id }}"
-            description: "{{ router_specific.loopback_desc }}"
+          - name: "{{ router_policy.loopback.name }}"
+            description: "{{ router_policy.loopback.description }}"
             enabled: true
         state: merged
+      notify: Save Running Config
 
-    - name: Configure Router Loopback69 IP Address
-      when: inventory_hostname in groups['routers']
+    - name: Configure Loopback IPv4 Address
       cisco.ios.ios_l3_interfaces:
         config:
-          - name: "{{ router_specific.loopback_id }}"
+          - name: "{{ router_policy.loopback.name }}"
             ipv4:
-              - address: "{{ router_specific.loopback_ip }}/32"
+              - address: "{{ router_policy.loopback.ip }}/32"
         state: merged
+      notify: Save Running Config
 
-    - name: Configure Switch VTP Transparent Mode
-      when: inventory_hostname in groups['switches']
+  handlers:
+    - name: Save Running Config
+      cisco.ios.ios_config:
+        save_when: always
+
+- name: Enforce Golden State on Switches
+  hosts: switches
+  gather_facts: false
+  vars_files:
+    - desired_state.yaml
+
+  tasks:
+    - name: Set Hostname
       cisco.ios.ios_config:
         lines:
-          - "vtp mode {{ switch_specific.vtp_mode }}"
-        save_when: modified
+          - "hostname {{ inventory_hostname }}-{{ npm_xyz }}"
+      notify: Save Running Config
 
-    - name: Configure Critical VLANs on Switches
-      when: inventory_hostname in groups['switches']
+    - name: Configure Syslog Server
       cisco.ios.ios_config:
         lines:
-          - "vlan 10"
-          - " name MGMT_NET"
-          - "vlan 20"
-          - " name USERS"
-          - "vlan 30"
-          - " name SERVERS"
-          - "vlan 569"
-          - " name GUARDIAN_069"
-        save_when: modified
+          - "logging host {{ syslog_server }}"
+      notify: Save Running Config
 
+    - name: Configure VTP Transparent and Critical VLAN
+      cisco.ios.ios_config:
+        lines:
+          - "vtp mode transparent"
+          - "vlan {{ switch_policy.critical_vlan.id }}"
+          - " name {{ switch_policy.critical_vlan.name }}"
+      notify: Save Running Config
+
+  handlers:
+    - name: Save Running Config
+      cisco.ios.ios_config:
+        save_when: always
